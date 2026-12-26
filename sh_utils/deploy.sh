@@ -7,7 +7,7 @@ cd "$SCRIPT_DIR/.."
 
 echo "=== [deploy] Building serbekun-service (gradle shadowjar) ==="
 export PATH=/opt/gradle/gradle-8.6/bin:$PATH
-gradle shadowjar
+./gradlew shadowjar
 
 # Pick up whatever shadowJar actually produced (name follows the version in
 # build.gradle), and deploy it under a stable name so the run command never

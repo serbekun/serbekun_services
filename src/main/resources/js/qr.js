@@ -295,10 +295,11 @@
         body.name = value('shortName') || null;
 
         const result = await postJson('/api/v0/short-url/qr', body);
-        shortened = result;
 
         $('shortPreview').src = result.qr;
-        $('shortLink').textContent = result.shortUrl;
+        const shortUrl = window.location.origin + '/s/' + encodeURIComponent(result.id);
+        shortened = { ...result, shortUrl };
+        $('shortLink').textContent = shortUrl;
         $('shortId').textContent = result.id;
         $('shortToken').textContent = result.token;
         $('shortDownload').href = result.qr;

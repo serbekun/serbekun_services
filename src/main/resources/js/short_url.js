@@ -36,7 +36,7 @@
     // Builds the full, copy-ready short URL for an id.
     // Uses the current origin so it works on any deployment (dev/prod).
     function buildShortUrl(id) {
-        return window.location.origin + '/api/v0/short-url/' + encodeURIComponent(id);
+        return window.location.origin + '/s/' + encodeURIComponent(id);
     }
 
     // ── Shorten ──

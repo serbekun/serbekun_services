@@ -16,7 +16,7 @@ java -jar build/libs/serbekun_services-<version>-all.jar  # server on :8080
 
 > The Gradle wrapper (`./gradlew`, Gradle 8.6) is the canonical build tool. System `gradle` from `/opt/gradle/bin/gradle` also works.
 
-No lint, typecheck, or codegen tasks exist. No CI/CD.
+No lint, typecheck, or codegen tasks exist. GitHub Actions CI lives in `.github/workflows/ci.yaml` (builds and tests on JDK 21, excluding the machine-specific `YoutubeTest`).
 
 ## Project structure
 

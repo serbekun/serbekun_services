@@ -122,6 +122,7 @@ All registered in `http/handles/*Routes` classes:
 - `POST /api/v0/short-url` — create a short url (JSON body `{"url", "name"?, "description"?}`), returns `{"id", "token"}`
 - `POST /api/v0/short-url/qr` — create a short url and render the short link as a QR code in one call; takes the short-url body plus the QR options and an optional `baseUrl`, returns `{"id", "token", "shortUrl", "format", "contentType", "size", "qr"}` where `qr` is a `data:` URL
 - `GET /api/v0/short-url/{id}` — redirect (302) to the target url, 404 if unknown
+- `GET /s/{id}` — same redirect through the short alias path
 - `DELETE /api/v0/short-url/{id}` — delete a short url; requires the delete `token` (`?token=` query param or JSON body), 403 on mismatch, 404 if unknown
 - `GET /api/v0/uploaded-files` — list all uploaded files metadata
 - `GET /api/v0/uploaded-files/max-size` — get maximum upload file size as `{"megabytes", "bytes"}`

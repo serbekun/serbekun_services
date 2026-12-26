@@ -34,8 +34,10 @@ public class ShortUrlRoutes implements HttpHandler {
         svr.before("/api/v0/short-url", ctx -> ctx.attribute("endpoint", endpointApiV0ShortUrl));
         svr.before("/api/v0/short-url/{id}", ctx -> ctx.attribute("endpoint", endpointApiV0ShortUrl));
         svr.before("/api/v0/short-url/qr", ctx -> ctx.attribute("endpoint", endpointApiV0ShortUrl));
+        svr.before("/s/{id}", ctx -> ctx.attribute("endpoint", endpointApiV0ShortUrl));
 
         svr.get("/api/v0/short-url/{id}", ctx -> apiV0ShortUrlHttp.main(ctx));
+        svr.get("/s/{id}", ctx -> apiV0ShortUrlHttp.main(ctx));
         svr.post("/api/v0/short-url", ctx -> apiV0ShortUrlHttp.main(ctx));
         svr.post("/api/v0/short-url/qr", ctx -> apiV0ShortUrlHttp.main(ctx));
         svr.delete("/api/v0/short-url/{id}", ctx -> apiV0ShortUrlHttp.main(ctx));

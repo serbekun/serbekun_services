@@ -687,6 +687,14 @@ class ServerHttpIntegrationTest {
                 assertThat(redirect.header("Location")).isEqualTo("https://example.com/target");
             }
 
+            // short redirect alias
+            Request shortRedirectRequest = new Request.Builder()
+                .url(client.getOrigin() + "/s/" + id).build();
+            try (Response redirect = noRedirect.newCall(shortRedirectRequest).execute()) {
+                assertThat(redirect.code()).isEqualTo(302);
+                assertThat(redirect.header("Location")).isEqualTo("https://example.com/target");
+            }
+
             // delete with wrong token
             try (Response forbidden = client.delete("/api/v0/short-url/" + id + "?token=wrong")) {
                 assertThat(forbidden.code()).isEqualTo(403);

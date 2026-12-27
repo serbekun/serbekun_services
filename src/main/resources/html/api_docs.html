@@ -1377,7 +1377,11 @@
         <!-- ══════════ SHORT URL ══════════ -->
         <section class="group" id="short-url">
             <div class="group-label">10 — short url</div>
-            <p class="group-note">The delete <code>token</code> is returned only once, at creation time. Without it a short url cannot be removed.</p>
+            <p class="group-note">
+                The delete <code>token</code> is returned only once, at creation time. Without it a short url
+                cannot be removed. The shareable link has two equivalent forms:
+                <code>/s/{id}</code> (shorter, used by the frontend) and <code>/api/v0/short-url/{id}</code>.
+            </p>
 
             <details class="endpoint">
                 <summary>
@@ -1471,7 +1475,11 @@
                     <span class="chev">›</span>
                 </summary>
                 <div class="endpoint-body">
-                    <p class="desc">Resolves a short url and redirects to the target. This is the link you share.</p>
+                    <p class="desc">
+                        Resolves a short url and redirects to the target. The shorter
+                        <a href="#short-url-alias"><code>/s/{id}</code></a> alias behaves identically — it is the
+                        link format the web frontend shows and copies after creation.
+                    </p>
 
                     <div class="sub-label">path params</div>
                     <table class="params">
@@ -1488,6 +1496,36 @@
 
                     <div class="sub-label">example</div>
 <pre class="code"><button class="copy-btn" type="button">copy</button>curl -sI $BASE/api/v0/short-url/aB3xY</pre>
+                </div>
+            </details>
+
+            <details class="endpoint" id="short-url-alias">
+                <summary>
+                    <span class="method get">get</span>
+                    <span class="path">/s/<span class="param">{id}</span></span>
+                    <span class="chev">›</span>
+                </summary>
+                <div class="endpoint-body">
+                    <p class="desc">
+                        Short alias for resolving a short url — same record, same <code>302</code> redirect as
+                        <code>/api/v0/short-url/{id}</code>, just a shorter link to share. The web frontend uses
+                        this format when it displays a newly created short link.
+                    </p>
+
+                    <div class="sub-label">path params</div>
+                    <table class="params">
+                        <tr><th>param</th><th>type</th><th></th><th>description</th></tr>
+                        <tr><td>id</td><td>string</td><td><span class="req">required</span></td><td>short id from creation</td></tr>
+                    </table>
+
+                    <div class="sub-label">statuses</div>
+                    <div class="statuses">
+                        <span class="status-chip ok"><b>302</b>redirect to target url</span>
+                        <span class="status-chip err"><b>404</b>unknown id</span>
+                    </div>
+
+                    <div class="sub-label">example</div>
+<pre class="code"><button class="copy-btn" type="button">copy</button>curl -sI $BASE/s/aB3xY</pre>
                 </div>
             </details>
 

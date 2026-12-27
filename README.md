@@ -39,8 +39,8 @@ them.
 - **JSON tools** — validate, format, minify, query (JSON Pointer / JSONPath),
   and RFC 6902 diff.
 - **Link repository** — named collections of links, each behind a token.
-- **Short URLs** — create, redirect, delete, and render the short link as a QR
-  code in one call.
+- **Short URLs** — create, redirect via `/s/{id}` or `/api/v0/short-url/{id}`,
+  delete, and render the short link as a QR code in one call.
 - **Burn links** — text revealed exactly once and then destroyed, with optional
   TTL, device/browser filters, and IPv4/IPv6 + CIDR allow/deny lists.
 - **Uploaded files** — upload with expiry, download, delete by token.
@@ -218,6 +218,7 @@ per-object token, passed as `?token=***
 | `POST` | `/api/v0/short-url` | Create a short URL |
 | `POST` | `/api/v0/short-url/qr` | Create a short URL and its QR code in one call |
 | `GET` | `/api/v0/short-url/{id}` | 302 redirect to the target |
+| `GET` | `/s/{id}` | Same 302 redirect through the short alias path (used by the frontend) |
 | `DELETE` | `/api/v0/short-url/{id}` | Delete (requires the delete token) |
 
 ### Burn links

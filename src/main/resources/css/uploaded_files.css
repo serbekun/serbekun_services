@@ -101,6 +101,145 @@ input::placeholder {
     background: var(--bg3);
 }
 
+/* ── Upload mode toggle ── */
+.upload-modes {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.upload-mode {
+    font-family: inherit;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.upload-mode:hover {
+    color: var(--text);
+    border-color: var(--text-dim);
+}
+
+.upload-mode.active {
+    color: var(--text-bright);
+    border-color: var(--text-bright);
+    background: var(--bg3);
+}
+
+/* ── Text upload (syntax-highlighted editor) ── */
+.editor-wrap {
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.15s;
+}
+
+.editor-wrap:focus-within {
+    border-color: var(--border-hover);
+}
+
+.editor-wrap textarea,
+.editor-wrap .highlight-layer {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    border: 0;
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    letter-spacing: normal;
+    tab-size: 4;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.editor-wrap .highlight-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    color: var(--text);
+    background: transparent;
+    z-index: 0;
+}
+
+.editor-wrap .highlight-layer code {
+    font: inherit;
+    white-space: inherit;
+}
+
+.editor-wrap textarea {
+    position: relative;
+    z-index: 1;
+    display: block;
+    min-height: 220px;
+    resize: vertical;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--text);
+    outline: none;
+}
+
+.editor-wrap textarea::placeholder {
+    color: var(--text-dim);
+    -webkit-text-fill-color: var(--text-dim);
+}
+
+.editor-wrap textarea::selection {
+    background: var(--glass);
+}
+
+/* ── Syntax token colours ── */
+.hl-comment { color: light-dark(#8a8a85, #6b6b6b); font-style: italic; }
+.hl-keyword { color: light-dark(#a626a4, #c678dd); }
+.hl-string  { color: light-dark(#2e7d32, #98c379); }
+.hl-number  { color: light-dark(#b35b00, #d19a66); }
+.hl-key     { color: light-dark(#1a5fb4, #61afef); }
+.hl-tag     { color: light-dark(#b3261e, #e06c75); }
+.hl-attr    { color: light-dark(#b35b00, #d19a66); }
+
+.text-format-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.text-format-row .field-label {
+    margin-bottom: 0;
+}
+
+.text-format-row select {
+    flex: 1;
+    min-width: 180px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.82rem;
+    padding: 8px 10px;
+    transition: border-color 0.15s;
+}
+
+.text-format-row select:focus {
+    outline: none;
+    border-color: var(--border-hover);
+}
+
 /* ── File Drop Zone ── */
 .file-drop-zone {
     position: relative;

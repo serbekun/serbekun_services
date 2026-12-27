@@ -41,6 +41,14 @@
         <!-- UPLOAD TAB -->
         <div id="uploadTab">
             <div class="field">
+                <div class="field-label">source</div>
+                <div class="upload-modes" id="uploadModes">
+                    <button type="button" class="upload-mode active" data-mode="file" onclick="setUploadMode('file')">file</button>
+                    <button type="button" class="upload-mode" data-mode="text" onclick="setUploadMode('text')">text</button>
+                </div>
+            </div>
+
+            <div class="field" id="fileUploadField">
                 <div class="field-label">select file</div>
                 <div class="file-drop-zone" id="dropZone">
                     <input type="file" id="fileInput" onchange="onFileSelected()">
@@ -51,6 +59,18 @@
                     </div>
                 </div>
                 <div class="upload-limit" id="uploadLimit">max size: loading...</div>
+            </div>
+
+            <div class="field" id="textUploadField" style="display:none;">
+                <div class="field-label">text content</div>
+                <div class="editor-wrap">
+                    <pre class="highlight-layer" id="uploadHighlight" aria-hidden="true"><code id="uploadHighlightCode"></code></pre>
+                    <textarea id="uploadText" placeholder="type or paste your text here..." spellcheck="false"></textarea>
+                </div>
+                <div class="text-format-row">
+                    <span class="field-label">format</span>
+                    <select id="textFormat" onchange="setTextFormat(this.value)"></select>
+                </div>
             </div>
 
             <div class="field">
@@ -72,7 +92,7 @@
                 <input type="number" id="uploadTtl" placeholder="3600" min="0" spellcheck="false" value="0" oninput="syncTtlPresets()">
             </div>
 
-            <button class="btn-primary" onclick="uploadFile()">Upload File</button>
+            <button class="btn-primary" id="uploadBtn" onclick="uploadFile()">Upload File</button>
         </div>
 
         <!-- MY FILES TAB -->

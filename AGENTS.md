@@ -14,9 +14,9 @@ java -jar build/libs/serbekun_services-<version>-all.jar  # server on :8080
 ./gradlew compileJava           # compile only
 ```
 
-> The Gradle wrapper (`./gradlew`, Gradle 8.6) is the canonical build tool. System `gradle` from `/opt/gradle/bin/gradle` also works.
+> The Gradle wrapper (`./gradlew`, Gradle 9.8.1) is the canonical build tool.
 
-No lint, typecheck, or codegen tasks exist. GitHub Actions CI lives in `.github/workflows/ci.yaml` (builds and tests on JDK 21, excluding the machine-specific `YoutubeTest`).
+No lint, typecheck, or codegen tasks exist. GitHub Actions CI lives in `.github/workflows/ci.yaml` (builds and tests on JDK 25, excluding the machine-specific `YoutubeTest`).
 
 ## Project structure
 
@@ -44,7 +44,7 @@ No lint, typecheck, or codegen tasks exist. GitHub Actions CI lives in `.github/
 - **Autosave** — `ScheduledExecutorService` calls `save()` on all `AutoSavable` repositories every **20 seconds**.
 - **File cleanup** — `UploadedFilesCleanupService` periodically removes expired uploaded files (based on `expired_time` field). Runs on a separate scheduled executor.
 - **Server port** — loaded from `repository/config.json` at startup (defaults to `8080`).
-- **Java 21** with `-parameters` compiler flag (method parameter names preserved for Jackson).
+- **Java 25** with `-parameters` compiler flag (method parameter names preserved for Jackson).
 
 ## Current state after refactoring
 

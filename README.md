@@ -1,6 +1,6 @@
 # Serbekun Services
 
-A small self-hosted toolbox: a Java 21 / Javalin server exposing a set of
+A small self-hosted toolbox: a Java 25 / Javalin server exposing a set of
 stateless developer utilities plus a few stateful ones (link repositories,
 short URLs, burn links, file uploads), and a static front end for every one of
 them.
@@ -53,8 +53,8 @@ them.
 
 ## Requirements
 
-- **Java 21**
-- **Gradle wrapper** (`./gradlew`, Gradle 8.6) — do not install Gradle yourself
+- **Java 25**
+- **Gradle wrapper** (`./gradlew`, Gradle 9.8.1) — do not install Gradle yourself
 - Optional, only for the YouTube endpoints: `yt-dlp` and [Deno](https://deno.land/)
   on `PATH` (paths configurable)
 

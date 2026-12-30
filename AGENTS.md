@@ -123,6 +123,7 @@ All registered in `http/handles/*Routes` classes:
 - `DELETE /api/v0/repository/links/{repositoryId}/links/{uuid}?token=...` — delete a link, 204 on success, 404 if not found or token is invalid
 - `GET /api/v0/youtube/info?url=...` — get video metadata as JSON
 - `GET /api/v0/youtube/download?url=...` — download video and return MP4 bytes
+- `GET /api/v0/kanji?kanji=...` — fetch and parse a kanji page from kanji.me (1–5 han characters), returns structured JSON; 400 invalid input, 404 missing page, 502 source/parse failure
 - `POST /api/v0/short-url` — create a short url (JSON body `{"url", "name"?, "description"?}`), returns `{"id", "token"}`
 - `POST /api/v0/short-url/qr` — create a short url and render the short link as a QR code in one call; takes the short-url body plus the QR options and an optional `baseUrl`, returns `{"id", "token", "shortUrl", "format", "contentType", "size", "qr"}` where `qr` is a `data:` URL
 - `GET /api/v0/short-url/{id}` — redirect (302) to the target url, 404 if unknown
@@ -397,3 +398,14 @@ entry names.
 - Uses Deno JavaScript runtime for signature solving (`--js-runtimes deno`)
 - Dynamically adds Deno to PATH when starting yt-dlp process
 - Process timeout with `waitFor(timeout, TimeUnit.SECONDS)` and `destroyForcibly()` on timeout
+
+
+## Kanji functionality
+
+`service/kanji/` — live lookup of kanji data from `https://kanji.me/`; nothing is cached or stored.
+
+- **`KanjiPageParser`** fetches the page (`baseUrl + URL-encoded kanji`, 12 s timeout) and parses it with Jsoup into the records in `domain/models/kanji/`: readings, meanings, basic info and example words. The base URL is supplied by `Main`.
+- **`KanjiService`** is the business entry point. It trims the input, requires 1–5 code points that are all `UnicodeScript.HAN`, then delegates to the parser. A page without an extractable kanji is a `KanjiParseException`.
+- **`KanjiParseException`** carries the upstream HTTP status when the source answered `>= 400`, so the HTTP layer can map a source `404` to `404`; network errors, timeouts, other statuses and unparsable pages become `502`. Details are logged, not returned.
+- **HTTP** (`KanjiRoutes`, `ApiV0KanjiHttp`): `GET /api/v0/kanji?kanji=...`, registered without auth. Only parsed data is returned; upstream HTML is never echoed.
+- Frontend: `html/kanji.html` + `css/kanji.css` + `js/kanji.js` — lookup form, result sections and inline errors. Source text is written with `textContent` only.

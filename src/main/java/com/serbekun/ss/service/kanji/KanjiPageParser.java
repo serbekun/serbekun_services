@@ -70,11 +70,12 @@ public class KanjiPageParser {
      * @throws KanjiParseException      on any network / HTTP failure
      */
     public KanjiData fetch(String kanji) {
-        if (kanji == null || kanji.isBlank() || kanji.strip().length() > 5) {
+        String value = kanji == null ? null : kanji.strip();
+        if (value == null || value.isEmpty() || value.codePointCount(0, value.length()) > 5) {
             throw new IllegalArgumentException("Expected 1-5 kanji characters");
         }
-        String html = fetchHtml(kanji.strip());
-        return parse(html, kanji.strip(), Instant.now().toString());
+        String html = fetchHtml(value);
+        return parse(html, value, Instant.now().toString());
     }
 
     /**
@@ -108,7 +109,7 @@ public class KanjiPageParser {
                     httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             int status = resp.statusCode();
             if (status >= 400) {
-                throw new KanjiParseException("Server returned HTTP " + status + " for kanji: " + kanji);
+                throw new KanjiParseException("Server returned HTTP " + status + " for kanji: " + kanji, status);
             }
             return resp.body();
         } catch (IOException e) {

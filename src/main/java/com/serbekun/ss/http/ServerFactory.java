@@ -13,6 +13,7 @@ import com.serbekun.ss.http.handles.HashRoutes;
 import com.serbekun.ss.http.handles.HttpHandler;
 import com.serbekun.ss.http.handles.IdRoutes;
 import com.serbekun.ss.http.handles.JsonRoutes;
+import com.serbekun.ss.http.handles.KanjiRoutes;
 import com.serbekun.ss.http.handles.NetworkRoutes;
 import com.serbekun.ss.http.handles.PdfRoutes;
 import com.serbekun.ss.http.handles.QrRoutes;
@@ -32,6 +33,7 @@ import com.serbekun.ss.service.encoding.EncodingService;
 import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
+import com.serbekun.ss.service.kanji.KanjiService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
 import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
@@ -63,6 +65,7 @@ public final class ServerFactory {
             IdService idService,
             JsonService jsonService,
             YoutubeService youtubeService,
+            KanjiService kanjiService,
             UploadedFilesService uploadedFilesService,
             ShortUrlService shortUrlService,
             BurnLinkService burnLinkService,
@@ -85,6 +88,7 @@ public final class ServerFactory {
             new JsonRoutes(jsonService, endpointRegistrar),
             new RepositoryLinksRoutes(linkRepositoryService, endpointRegistrar),
             new YoutubeRoutes(youtubeService),
+            new KanjiRoutes(kanjiService),
             new UploadedFilesRoutes(uploadedFilesService, config, endpointRegistrar),
             new ShortUrlRoutes(shortUrlService, qrService, endpointRegistrar),
             new BurnLinkRoutes(burnLinkService, resourcesService, endpointRegistrar),

@@ -32,6 +32,8 @@ import com.serbekun.ss.service.encoding.EncodingService;
 import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
+import com.serbekun.ss.service.kanji.KanjiPageParser;
+import com.serbekun.ss.service.kanji.KanjiService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
 import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
@@ -174,6 +176,7 @@ public class Main {
         );
         var youtubeDomains = new YoutubeDomains(new ResourceLoader());
         var youtubeService = new YoutubeService(youtube, youtubeDomains);
+        var kanjiService = new KanjiService(new KanjiPageParser("https://kanji.me/"));
 
         // Uploaded Files
         var uploadedFilesService = new UploadedFilesService(
@@ -191,7 +194,7 @@ public class Main {
         var burnLinkCleanupService = new BurnLinkCleanupService(burnLinkService, 600);
 
         return new Services(endpointRegistry, linkRepositoryService, authService,
-                youtubeService, uploadedFilesService, uploadedFilesCleanupService,
+                youtubeService, kanjiService, uploadedFilesService, uploadedFilesCleanupService,
                 shortUrlService, burnLinkService, burnLinkCleanupService);
     }
 
@@ -228,6 +231,7 @@ public class Main {
             new IdService(),
             new JsonService(),
             ctx.services.youtubeService,
+            ctx.services.kanjiService,
             ctx.services.uploadedFilesService,
             ctx.services.shortUrlService,
             ctx.services.burnLinkService,
@@ -351,6 +355,7 @@ public class Main {
         private final LinkRepositoryService linkRepositoryService;
         private final AuthService authService;
         private final YoutubeService youtubeService;
+        private final KanjiService kanjiService;
         private final UploadedFilesService uploadedFilesService;
         private final UploadedFilesCleanupService uploadedFilesCleanupService;
         private final ShortUrlService shortUrlService;
@@ -362,6 +367,7 @@ public class Main {
                 LinkRepositoryService linkRepositoryService,
                 AuthService authService,
                 YoutubeService youtubeService,
+                KanjiService kanjiService,
                 UploadedFilesService uploadedFilesService,
                 UploadedFilesCleanupService uploadedFilesCleanupService,
                 ShortUrlService shortUrlService,
@@ -371,6 +377,7 @@ public class Main {
             this.linkRepositoryService = linkRepositoryService;
             this.authService = authService;
             this.youtubeService = youtubeService;
+            this.kanjiService = kanjiService;
             this.uploadedFilesService = uploadedFilesService;
             this.uploadedFilesCleanupService = uploadedFilesCleanupService;
             this.shortUrlService = shortUrlService;

@@ -1,0 +1,176 @@
+/* ── kanji.css — lookup page styles ── */
+
+.header { margin-bottom: 2rem; }
+.prompt-line { margin-bottom: 2rem; }
+
+.kanji-form { margin-bottom: 0.4rem; }
+.kanji-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+}
+.kanji-input-row input {
+    flex: 1;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 1.4rem;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
+    padding: 10px 14px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.15s;
+}
+.kanji-input-row input:focus { border-color: var(--border-hover); }
+.kanji-input-row .run-btn { margin-top: 0; white-space: nowrap; }
+
+.status-line.error { color: var(--red, #e06c75); }
+
+.result { margin-top: 0.8rem; }
+
+.kanji-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
+    padding: 1.6rem 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+.kanji-symbol {
+    font-size: 5rem;
+    line-height: 1;
+    color: var(--text-bright);
+    min-width: 1.4em;
+    text-align: center;
+}
+.kanji-summary { flex: 1; min-width: 0; }
+.kanji-short {
+    font-size: 1.05rem;
+    color: var(--text-bright);
+    line-height: 1.5;
+}
+.kanji-requested {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+}
+
+.kanji-section { margin-top: 1.8rem; }
+.kanji-section-title {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.9rem;
+}
+
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+}
+.info-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    min-width: 0;
+}
+.info-item dt {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+}
+.info-item dd {
+    font-size: 0.9rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.readings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+.reading-box {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+}
+.reading-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+.reading-values { display: flex; flex-wrap: wrap; gap: 6px; }
+.reading-chip {
+    font-size: 0.9rem;
+    color: var(--text-bright);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 3px 9px;
+    background: var(--bg3, var(--bg2));
+}
+.empty-note { color: var(--text-dim); font-size: 0.82rem; }
+
+.meaning-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.meaning-item {
+    display: flex;
+    gap: 10px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text);
+}
+.meaning-number {
+    flex: 0 0 auto;
+    min-width: 1.6em;
+    color: var(--accent);
+    font-size: 0.78rem;
+    padding-top: 2px;
+}
+
+.word-list { display: flex; flex-direction: column; gap: 10px; }
+.word-card {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg2);
+    padding: 12px 14px;
+}
+.word-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+.word-text { font-size: 1.15rem; color: var(--text-bright); }
+.word-reading { font-size: 0.82rem; color: var(--accent); }
+.word-meaning { font-size: 0.85rem; color: var(--text); line-height: 1.6; }
+
+.kanji-meta {
+    margin-top: 1.8rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+}
+
+@media (max-width: 480px) {
+    .kanji-input-row { flex-direction: column; }
+    .kanji-hero { gap: 1rem; }
+    .kanji-symbol { font-size: 3.8rem; }
+}

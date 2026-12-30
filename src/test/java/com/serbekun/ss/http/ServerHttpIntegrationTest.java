@@ -4,6 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.serbekun.ss.BuildInfo;
 import com.serbekun.ss.config.Config;
+import com.serbekun.ss.domain.models.kanji.BasicInfo;
+import com.serbekun.ss.domain.models.kanji.KanjiData;
+import com.serbekun.ss.domain.models.kanji.Meaning;
+import com.serbekun.ss.domain.models.kanji.Radical;
+import com.serbekun.ss.domain.models.kanji.Readings;
+import com.serbekun.ss.domain.models.kanji.Word;
 import com.serbekun.ss.repo.burnlink.BurnLinkRepo;
 import com.serbekun.ss.repo.endpointaccesstokens.EndpointsAccessTokensRepo;
 import com.serbekun.ss.repo.linksrepo.LinkRepositoryRepo;
@@ -19,6 +25,8 @@ import com.serbekun.ss.service.encoding.EncodingService;
 import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
+import com.serbekun.ss.service.kanji.KanjiParseException;
+import com.serbekun.ss.service.kanji.KanjiService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
 import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
@@ -84,6 +92,7 @@ class ServerHttpIntegrationTest {
 
     private Javalin app;
     private Youtube youtube;
+    private KanjiService kanjiService;
     private BurnLinkRepo burnLinkRepo;
 
     @BeforeEach
@@ -110,12 +119,13 @@ class ServerHttpIntegrationTest {
         youtube = mock(Youtube.class);
         var youtubeService = new YoutubeService(
             youtube, new YoutubeDomains(Set.of("youtube.com", "youtu.be"), Set.of()));
+        kanjiService = mock(KanjiService.class);
 
         var loader = new ResourceLoader();
         var resourcesService = new ResourcesService(loader, new ResourceCache(loader));
 
         app = ServerFactory.create(config, resourcesService, linkService,
-            new CipherService(), new HashService(), new QrService(), new PdfService(), new EncodingService(), new IdService(), new JsonService(), youtubeService, uploadedService,
+            new CipherService(), new HashService(), new QrService(), new PdfService(), new EncodingService(), new IdService(), new JsonService(), youtubeService, kanjiService, uploadedService,
             shortUrlService, burnLinkService, authService, endpointRegistry);
     }
 
@@ -2003,6 +2013,55 @@ class ServerHttpIntegrationTest {
             }
         });
     }
+
+    // region kanji
+
+    @Test
+    void kanjiLookupReturnsParsedData() {
+        KanjiData data = new KanjiData(
+            "心", "heart", new BasicInfo(new Radical("心", "こころ"), 4, "10級", "2年生",
+                List.of("教育漢字"), "第1水準"),
+            new Readings(List.of("シン"), List.of("こころ")),
+            List.of(new Meaning(1, "heart")),
+            List.of(new Word("心臓", "しんぞう", "heart")),
+            "心", "2026-01-01T00:00:00Z");
+        when(kanjiService.lookup("心")).thenReturn(data);
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.get("/api/v0/kanji?kanji=%E5%BF%83")) {
+                assertThat(response.code()).isEqualTo(200);
+                JsonNode body = json(response);
+                assertThat(body.get("kanji").asText()).isEqualTo("心");
+                assertThat(body.get("readings").get("onYomi").get(0).asText()).isEqualTo("シン");
+                assertThat(body.get("basicInfo").get("strokeCount").asInt()).isEqualTo(4);
+                assertThat(body.get("words").get(0).get("word").asText()).isEqualTo("心臓");
+            }
+        });
+    }
+
+    @Test
+    void kanjiLookupMapsErrors() {
+        when(kanjiService.lookup("abc")).thenThrow(new IllegalArgumentException("Expected 1-5 kanji characters"));
+        when(kanjiService.lookup("無")).thenThrow(new KanjiParseException("Server returned HTTP 404", 404));
+        when(kanjiService.lookup("心")).thenThrow(new KanjiParseException("Unable to fetch kanji page"));
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.get("/api/v0/kanji?kanji=abc")) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(json(response).get("error").asText()).contains("1-5");
+            }
+            try (Response response = client.get("/api/v0/kanji?kanji=%E7%84%A1")) {
+                assertThat(response.code()).isEqualTo(404);
+                assertThat(json(response).get("error").asText()).isEqualTo("Kanji not found");
+            }
+            try (Response response = client.get("/api/v0/kanji?kanji=%E5%BF%83")) {
+                assertThat(response.code()).isEqualTo(502);
+                assertThat(json(response).get("error").asText()).isEqualTo("Unable to fetch kanji data");
+            }
+        });
+    }
+
+    // endregion
 
     private static RequestBody pdfPart(byte[] pdf) {
         return RequestBody.create(pdf, MediaType.parse("application/pdf"));

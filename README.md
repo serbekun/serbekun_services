@@ -48,6 +48,8 @@ them.
   TTL, device/browser filters, and IPv4/IPv6 + CIDR allow/deny lists.
 - **Uploaded files** — upload with expiry, download, delete by token.
 - **YouTube** — video metadata and download via `yt-dlp`.
+- **Kanji** — readings, meanings, basic information and example words parsed from
+  kanji.me (live lookup, nothing stored).
 - **Network** — client IP information.
 - **Auth** — token gate supporting `Authorization` header and `?token=*** /
   `?Authorization=*** *** params.
@@ -273,6 +275,16 @@ at 10,000 pages (50 files for merge).
 Requires `yt-dlp` and Deno. Playlist URLs are skipped (`--no-playlist`);
 age-restricted videos need authenticated cookies.
 
+### Kanji
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/v0/kanji?kanji=` | Parsed kanji data as JSON (1–5 kanji characters) |
+
+Fetches the page live from `https://kanji.me/`; results are not cached or stored.
+Invalid input is `400`, a missing kanji page is `404`, and a source/network/parse
+failure is `502`.
+
 ## Front end
 
 Static pages served from `src/main/resources/`, linked from the landing page:
@@ -290,6 +302,7 @@ Static pages served from `src/main/resources/`, linked from the landing page:
 - `/static/v0/html/burn_link.html` — burn links
 - `/static/v0/html/uploaded_files.html` — file uploads
 - `/static/v0/html/youtube.html` — YouTube tools
+- `/static/v0/html/kanji.html` — kanji readings, meanings, words
 - `/static/v0/html/ip_info.html` — client IP
 - `/static/v0/html/pomodoro.html`, `/static/v0/html/quiz_ui.html` — standalone widgets
 - `/static/v0/html/api_docs.html` — API documentation

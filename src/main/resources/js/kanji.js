@@ -117,6 +117,7 @@
     }
 
     async function lookup(value) {
+        result.hidden = true;
         setStatus('looking up…', false);
         button.disabled = true;
         try {
@@ -137,8 +138,9 @@
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
+        if (button.disabled) return;
         const value = input.value.trim();
-        if (!value || [...value].length > 5) {
+        if (![...value].length || [...value].length > 5 || !/^\p{Script=Han}+$/u.test(value)) {
             result.hidden = true;
             setStatus('enter 1–5 kanji characters', true);
             input.focus();

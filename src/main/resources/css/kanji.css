@@ -23,7 +23,7 @@
     transition: border-color 0.15s;
 }
 .kanji-input-row input:focus { border-color: var(--border-hover); }
-.kanji-input-row .run-btn { margin-top: 0; white-space: nowrap; }
+.kanji-input-row .run-btn { width: auto; flex: 0 0 auto; margin-top: 0; white-space: nowrap; }
 
 .status-line.error { color: var(--red, #e06c75); }
 
@@ -171,6 +171,7 @@
 
 @media (max-width: 480px) {
     .kanji-input-row { flex-direction: column; }
+    .kanji-input-row .run-btn { width: 100%; }
     .kanji-hero { gap: 1rem; }
     .kanji-symbol { font-size: 3.8rem; }
 }

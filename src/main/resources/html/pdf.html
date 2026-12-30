@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>PDF Tools — Serbekun</title>
+    <link rel="icon" href="/icon" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/v0/css/theme.css">
+    <link rel="stylesheet" href="/static/v0/css/shared.css">
+    <link rel="stylesheet" href="/static/v0/css/pdf.css">
+    <script src="/static/v0/js/theme.js"></script>
+</head>
+<body>
+
+    <button class="theme-toggle" type="button" aria-label="Toggle theme">
+        <span class="tt-sun">☀</span><span class="tt-moon">☾</span>
+    </button>
+
+    <div class="container">
+        <a href="/" class="back-link">back</a>
+
+        <div class="header">
+            <h1 class="header-title">PDF Tools</h1>
+            <p class="header-sub">// rotate · merge · split</p>
+        </div>
+
+        <div class="prompt-line">
+            <span class="cwd">~/serbekun/pdf</span>
+            <span>$</span>
+            <span>pdf --interactive</span>
+            <span class="prompt-cursor"></span>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" type="button" role="tab" data-panel="rotatePanel">rotate</button>
+            <button class="tab-btn" type="button" role="tab" data-panel="mergePanel">merge</button>
+            <button class="tab-btn" type="button" role="tab" data-panel="splitPanel">split</button>
+        </div>
+
+        <!-- Rotate -->
+        <section id="rotatePanel" class="panel active" role="tabpanel">
+            <p class="panel-note">
+                Pick a PDF, select the pages you want to turn, and rotate them left, right or upside down.
+                Each page keeps its own pending angle. Nothing is uploaded to storage: the result is built
+                in memory and downloaded straight back to you.
+            </p>
+
+            <label class="file-drop" id="rotateDrop" for="rotateFile">
+                <span class="drop-icon">⇅</span>
+                <span id="rotateDropText">drop a PDF here or click to choose</span>
+                <input class="file-input" id="rotateFile" type="file" accept="application/pdf,.pdf">
+            </label>
+
+            <div class="file-meta hidden" id="rotateMeta">
+                <div class="file-meta-text">
+                    <span class="file-meta-name" id="rotateFileName"></span>
+                    <span class="file-meta-sub" id="rotatePageCount"></span>
+                </div>
+                <button class="mini-btn" type="button" id="rotateClearFile">change file</button>
+            </div>
+
+            <div class="toolbar hidden" id="rotateControls">
+                <div class="toolbar-row">
+                    <span class="field-label">pages</span>
+                    <div class="btn-row">
+                        <button class="tool-btn" type="button" id="rotateSelectAll">select all</button>
+                        <button class="tool-btn" type="button" id="rotateSelectNone">none</button>
+                    </div>
+                </div>
+                <div class="toolbar-row">
+                    <label class="field-label" for="rotateRange">select by range</label>
+                    <div class="inline-row">
+                        <input type="text" id="rotateRange" placeholder="1,3-5" spellcheck="false" autocomplete="off">
+                        <button class="tool-btn" type="button" id="rotateApplyRange">select</button>
+                    </div>
+                </div>
+                <div class="toolbar-row">
+                    <span class="field-label">rotate selected</span>
+                    <div class="btn-row">
+                        <button class="tool-btn rotate-btn" type="button" id="rotateLeft" title="Rotate selected pages 90° counter-clockwise">⟲ left 90°</button>
+                        <button class="tool-btn rotate-btn" type="button" id="rotateRight" title="Rotate selected pages 90° clockwise">⟳ right 90°</button>
+                        <button class="tool-btn rotate-btn" type="button" id="rotateHalf" title="Rotate selected pages 180°">180°</button>
+                        <button class="tool-btn" type="button" id="rotateReset">reset angles</button>
+                    </div>
+                </div>
+                <p class="selection-info" id="rotateSelectionInfo">no pages selected</p>
+            </div>
+
+            <div class="page-grid" id="rotatePages"></div>
+
+            <p class="status-line" id="rotateStatus" role="status"></p>
+            <button class="run-btn" type="button" id="rotateDownload" disabled>download rotated PDF</button>
+            <p class="fine-print">
+                Turning pages rewrites the PDF, so existing digital signatures will no longer be valid.
+                Password-protected PDFs are not supported.
+            </p>
+        </section>
+
+        <!-- Merge -->
+        <section id="mergePanel" class="panel" role="tabpanel">
+            <p class="panel-note">
+                Combine several PDFs into one, in the order below. Each file can contribute all of its pages
+                or a selection such as <code>1,3-5</code>; listing a page twice duplicates it, and skipping
+                pages leaves them out. Up to 50 files and 10,000 pages per request.
+            </p>
+
+            <label class="file-drop" id="mergeDrop" for="mergeFiles">
+                <span class="drop-icon">＋</span>
+                <span id="mergeDropText">drop PDFs here or click to add files</span>
+                <input class="file-input" id="mergeFiles" type="file" accept="application/pdf,.pdf" multiple>
+            </label>
+
+            <div class="queue-head hidden" id="mergeQueueHead">
+                <span class="field-label">files to merge</span>
+                <button class="mini-btn" type="button" id="mergeClear">clear all</button>
+            </div>
+            <div class="merge-queue" id="mergeQueue"></div>
+
+            <p class="status-line" id="mergeStatus" role="status"></p>
+            <button class="run-btn" type="button" id="mergeDownload" disabled>download merged PDF</button>
+            <p class="fine-print">
+                Pages are copied into a new file. Bookmarks, attachments and interactive form fields of the
+                source documents are not carried over, and digital signatures become invalid.
+            </p>
+        </section>
+
+        <!-- Split -->
+        <section id="splitPanel" class="panel" role="tabpanel">
+            <p class="panel-note">
+                Split one PDF into separate files. Choose every page as its own PDF, or build groups of pages:
+                each group becomes one PDF inside a ZIP archive. Pages may appear in several groups, in any
+                order, or be left out.
+            </p>
+
+            <label class="file-drop" id="splitDrop" for="splitFile">
+                <span class="drop-icon">✂</span>
+                <span id="splitDropText">drop a PDF here or click to choose</span>
+                <input class="file-input" id="splitFile" type="file" accept="application/pdf,.pdf">
+            </label>
+
+            <div class="file-meta hidden" id="splitMeta">
+                <div class="file-meta-text">
+                    <span class="file-meta-name" id="splitFileName"></span>
+                    <span class="file-meta-sub" id="splitPageCount"></span>
+                </div>
+                <button class="mini-btn" type="button" id="splitClearFile">change file</button>
+            </div>
+
+            <div class="hidden" id="splitControls">
+                <div class="segmented" role="radiogroup" aria-label="Split mode">
+                    <label class="segment">
+                        <input type="radio" name="splitMode" id="splitModeEach" value="each" checked>
+                        <span>each page separately</span>
+                    </label>
+                    <label class="segment">
+                        <input type="radio" name="splitMode" id="splitModeGroups" value="groups">
+                        <span>custom groups</span>
+                    </label>
+                </div>
+
+                <p class="mode-hint" id="splitEachHint">
+                    Every page becomes its own PDF: <code>document-part-001.pdf</code>, <code>-part-002.pdf</code>, …
+                </p>
+
+                <div class="hidden" id="splitGroupsArea">
+                    <div class="toolbar">
+                        <div class="toolbar-row">
+                            <span class="field-label">pages for the next group</span>
+                            <div class="btn-row">
+                                <button class="tool-btn" type="button" id="splitSelectAll">select all</button>
+                                <button class="tool-btn" type="button" id="splitSelectNone">none</button>
+                            </div>
+                        </div>
+                        <div class="toolbar-row">
+                            <div class="inline-row">
+                                <button class="tool-btn accent-btn" type="button" id="splitAddGroup">add selected pages as a group</button>
+                            </div>
+                        </div>
+                        <p class="selection-info" id="splitSelectionInfo">no pages selected</p>
+                    </div>
+
+                    <div class="group-head">
+                        <span class="field-label">output groups</span>
+                        <span class="group-count" id="splitGroupCount">0 groups</span>
+                    </div>
+                    <div class="group-list" id="splitGroups"></div>
+                    <p class="empty-hint hidden" id="splitGroupsEmpty">No groups yet. Select pages above and add them as a group.</p>
+                </div>
+
+                <div class="page-grid" id="splitPages"></div>
+            </div>
+
+            <p class="status-line" id="splitStatus" role="status"></p>
+            <button class="run-btn" type="button" id="splitDownload" disabled>download ZIP</button>
+            <p class="fine-print">
+                Each output PDF is built from copied pages. Bookmarks, attachments and interactive form fields
+                are not carried over, and digital signatures become invalid.
+            </p>
+        </section>
+
+        <div class="footer">serbekun service // v0</div>
+    </div>
+
+    <script src="/static/v0/js/pdf.js"></script>
+</body>
+</html>

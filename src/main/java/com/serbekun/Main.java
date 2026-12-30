@@ -33,6 +33,7 @@ import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
+import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
 import com.serbekun.ss.service.resource.ResourcesService;
 import com.serbekun.ss.service.shorturl.ShortUrlService;
@@ -222,6 +223,7 @@ public class Main {
             new CipherService(),
             new HashService(),
             new QrService(),
+            new PdfService(),
             new EncodingService(),
             new IdService(),
             new JsonService(),

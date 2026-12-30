@@ -20,6 +20,7 @@ import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
+import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
 import com.serbekun.ss.service.resource.ResourcesService;
 import com.serbekun.ss.service.shorturl.ShortUrlService;
@@ -42,6 +43,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,6 +53,17 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -100,7 +115,7 @@ class ServerHttpIntegrationTest {
         var resourcesService = new ResourcesService(loader, new ResourceCache(loader));
 
         app = ServerFactory.create(config, resourcesService, linkService,
-            new CipherService(), new HashService(), new QrService(), new EncodingService(), new IdService(), new JsonService(), youtubeService, uploadedService,
+            new CipherService(), new HashService(), new QrService(), new PdfService(), new EncodingService(), new IdService(), new JsonService(), youtubeService, uploadedService,
             shortUrlService, burnLinkService, authService, endpointRegistry);
     }
 
@@ -1822,6 +1837,205 @@ class ServerHttpIntegrationTest {
                 assertThat(json(response).get("title").asText()).isEqualTo("Mock Video");
             }
         });
+    }
+
+    // endregion
+
+    // region pdf
+
+    @Test
+    void pdfInfoReturnsPageCountAndThumbnails() throws Exception {
+        byte[] source = pdf("first", "second");
+        MultipartBody upload = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "sample.pdf", pdfPart(source))
+            .build();
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.request("/api/v0/pdf/info?preview=1", b -> b.post(upload))) {
+                assertThat(response.code()).isEqualTo(200);
+                assertThat(response.header("Content-Type")).contains("application/json");
+                assertThat(response.header("Cache-Control")).isEqualTo("no-store");
+
+                JsonNode body = json(response);
+                assertThat(body.get("pageCount").asInt()).isEqualTo(2);
+                assertThat(body.get("pages").size()).isEqualTo(2);
+                assertThat(body.get("pages").get(0).get("number").asInt()).isEqualTo(1);
+                assertThat(body.get("pages").get(0).get("rotation").asInt()).isEqualTo(0);
+                assertThat(body.get("pages").get(0).get("thumbnail").asText())
+                    .startsWith("data:image/png;base64,");
+                assertThat(body.get("pages").get(1).get("thumbnail").isNull()).isTrue();
+            }
+        });
+    }
+
+    @Test
+    void pdfRotateReturnsTheRotatedDocumentAsADownload() throws Exception {
+        byte[] source = pdf("first", "second");
+        MultipartBody upload = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "sample.pdf", pdfPart(source))
+            .addFormDataPart("pages", "2")
+            .addFormDataPart("degrees", "90")
+            .build();
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.request("/api/v0/pdf/rotate", b -> b.post(upload))) {
+                assertThat(response.code()).isEqualTo(200);
+                assertThat(response.header("Content-Type")).contains("application/pdf");
+                assertThat(response.header("Content-Disposition"))
+                    .isEqualTo("attachment; filename=\"rotated.pdf\"");
+                assertThat(response.header("Cache-Control")).isEqualTo("no-store");
+
+                try (PDDocument document = Loader.loadPDF(response.body().bytes())) {
+                    assertThat(document.getNumberOfPages()).isEqualTo(2);
+                    assertThat(document.getPage(0).getRotation()).isZero();
+                    assertThat(document.getPage(1).getRotation()).isEqualTo(90);
+                }
+            }
+        });
+    }
+
+    @Test
+    void pdfMergeFollowsFileOrderAndSelections() throws Exception {
+        byte[] first = pdf("a1", "a2");
+        byte[] second = pdf("b1", "b2");
+        MultipartBody upload = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("files", "a.pdf", pdfPart(first))
+            .addFormDataPart("files", "b.pdf", pdfPart(second))
+            .addFormDataPart("pageRanges", "[\"2\",\"1\"]")
+            .build();
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.request("/api/v0/pdf/merge", b -> b.post(upload))) {
+                assertThat(response.code()).isEqualTo(200);
+                assertThat(response.header("Content-Type")).contains("application/pdf");
+                assertThat(response.header("Content-Disposition"))
+                    .isEqualTo("attachment; filename=\"merged.pdf\"");
+
+                try (PDDocument document = Loader.loadPDF(response.body().bytes())) {
+                    assertThat(pdfPageTexts(document)).containsExactly("a2", "b1");
+                }
+            }
+        });
+    }
+
+    @Test
+    void pdfSplitReturnsAZipWithOnePdfPerGroup() throws Exception {
+        byte[] source = pdf("first", "second");
+        MultipartBody upload = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "report.final.pdf", pdfPart(source))
+            .addFormDataPart("groups", "[\"2\",\"1-2\"]")
+            .build();
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.request("/api/v0/pdf/split", b -> b.post(upload))) {
+                assertThat(response.code()).isEqualTo(200);
+                assertThat(response.header("Content-Type")).contains("application/zip");
+                assertThat(response.header("Content-Disposition"))
+                    .isEqualTo("attachment; filename=\"split.zip\"");
+                assertThat(response.header("Cache-Control")).isEqualTo("no-store");
+
+                List<String> names = new ArrayList<>();
+                List<Integer> pageCounts = new ArrayList<>();
+                try (ZipInputStream zip = new ZipInputStream(
+                        new ByteArrayInputStream(response.body().bytes()))) {
+                    ZipEntry entry;
+                    while ((entry = zip.getNextEntry()) != null) {
+                        names.add(entry.getName());
+                        try (PDDocument document = Loader.loadPDF(zip.readAllBytes())) {
+                            pageCounts.add(document.getNumberOfPages());
+                        }
+                    }
+                }
+                assertThat(names).containsExactly(
+                    "report-final-part-001.pdf", "report-final-part-002.pdf");
+                assertThat(pageCounts).containsExactly(1, 2);
+            }
+        });
+    }
+
+    @Test
+    void pdfErrorsAreJsonBadRequests() {
+        byte[] source;
+        try {
+            source = pdf("first");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+
+        MultipartBody rotateBadPage = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "sample.pdf", pdfPart(source))
+            .addFormDataPart("pages", "9")
+            .addFormDataPart("degrees", "90")
+            .build();
+        MultipartBody garbage = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "sample.pdf",
+                RequestBody.create("not a pdf".getBytes(StandardCharsets.UTF_8),
+                    MediaType.parse("application/pdf")))
+            .build();
+        MultipartBody emptyGroups = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", "sample.pdf", pdfPart(source))
+            .addFormDataPart("groups", "[]")
+            .build();
+        MultipartBody noFiles = new MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("note", "nothing here")
+            .build();
+
+        JavalinTest.test(app, (server, client) -> {
+            try (Response response = client.request("/api/v0/pdf/rotate", b -> b.post(rotateBadPage))) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(response.header("Content-Type")).contains("application/json");
+                assertThat(json(response).get("error").asText()).contains("page 9");
+            }
+            try (Response response = client.request("/api/v0/pdf/info", b -> b.post(garbage))) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(json(response).get("error").asText()).contains("not a readable PDF");
+            }
+            try (Response response = client.request("/api/v0/pdf/split", b -> b.post(emptyGroups))) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(json(response).get("error").asText()).contains("at least one");
+            }
+            try (Response response = client.request("/api/v0/pdf/merge", b -> b.post(noFiles))) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(json(response).get("error").asText()).contains("at least one PDF");
+            }
+            try (Response response = client.post("/api/v0/pdf/info?preview=51", null)) {
+                assertThat(response.code()).isEqualTo(400);
+            }
+        });
+    }
+
+    private static RequestBody pdfPart(byte[] pdf) {
+        return RequestBody.create(pdf, MediaType.parse("application/pdf"));
+    }
+
+    private static byte[] pdf(String... pageTexts) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            for (String text : pageTexts) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    content.beginText();
+                    content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                    content.newLineAtOffset(50, 700);
+                    content.showText(text);
+                    content.endText();
+                }
+            }
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            document.save(output);
+            return output.toByteArray();
+        }
+    }
+
+    private static List<String> pdfPageTexts(PDDocument document) throws IOException {
+        List<String> texts = new ArrayList<>();
+        PDFTextStripper stripper = new PDFTextStripper();
+        for (int page = 1; page <= document.getNumberOfPages(); page++) {
+            stripper.setStartPage(page);
+            stripper.setEndPage(page);
+            texts.add(stripper.getText(document).strip());
+        }
+        return texts;
     }
 
     // endregion

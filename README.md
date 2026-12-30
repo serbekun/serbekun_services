@@ -38,6 +38,9 @@ them.
   raw bytes, all from a single `SecureRandom`.
 - **JSON tools** — validate, format, minify, query (JSON Pointer / JSONPath),
   and RFC 6902 diff.
+- **PDF tools** — inspect page count/rotation with previews, rotate individual
+  pages, merge pages from several PDFs, and split into a ZIP of PDFs. Stateless:
+  files are processed in memory and never stored.
 - **Link repository** — named collections of links, each behind a token.
 - **Short URLs** — create, redirect via `/s/{id}` or `/api/v0/short-url/{id}`,
   delete, and render the short link as a QR code in one call.
@@ -200,6 +203,20 @@ per-object token, passed as `?token=***
 | `POST` | `/api/v0/json/query?pointer=\|path=\|expression=&syntax=` | JSON Pointer / JSONPath query |
 | `POST` | `/api/v0/json/diff` | RFC 6902 patch between two documents |
 
+### PDF
+
+All PDF routes take multipart form data and return a file download, except
+`/info`, which returns JSON. Page numbers are 1-based; selections use `1,3-5`.
+Nothing is stored, password-protected PDFs are rejected, and requests are capped
+at 10,000 pages (50 files for merge).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/v0/pdf/info?preview=` | Page count, rotations, optional PNG thumbnails |
+| `POST` | `/api/v0/pdf/rotate` | Rotate selected pages (`pages`, `degrees`); returns a PDF |
+| `POST` | `/api/v0/pdf/merge` | Merge `files` in order (optional `pageRanges` JSON array); returns a PDF |
+| `POST` | `/api/v0/pdf/split` | Split into PDFs (optional `groups` JSON array); returns a ZIP |
+
 ### Link repositories
 
 | Method | Path | Description |
@@ -266,6 +283,7 @@ Static pages served from `src/main/resources/`, linked from the landing page:
 - `/static/v0/html/encoding.html` — live converter with swap
 - `/static/v0/html/id.html` — UUIDs, ULIDs, tokens, bytes
 - `/static/v0/html/json.html` — validate / format / minify / query / diff
+- `/static/v0/html/pdf.html` — page preview, rotate / merge / split PDFs
 - `/static/v0/html/links.html` — link repositories
 - `/static/v0/html/short_url.html` — short URLs
 - `/static/v0/html/qr.html` — generate / read / short-link QR

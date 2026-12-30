@@ -14,6 +14,7 @@ import com.serbekun.ss.http.handles.HttpHandler;
 import com.serbekun.ss.http.handles.IdRoutes;
 import com.serbekun.ss.http.handles.JsonRoutes;
 import com.serbekun.ss.http.handles.NetworkRoutes;
+import com.serbekun.ss.http.handles.PdfRoutes;
 import com.serbekun.ss.http.handles.QrRoutes;
 import com.serbekun.ss.http.handles.RepositoryLinksRoutes;
 import com.serbekun.ss.http.handles.ShortUrlRoutes;
@@ -32,6 +33,7 @@ import com.serbekun.ss.service.hash.HashService;
 import com.serbekun.ss.service.id.IdService;
 import com.serbekun.ss.service.json.JsonService;
 import com.serbekun.ss.service.linksrepo.LinkRepositoryService;
+import com.serbekun.ss.service.pdf.PdfService;
 import com.serbekun.ss.service.qr.QrService;
 import com.serbekun.ss.service.resource.ResourcesService;
 import com.serbekun.ss.service.shorturl.ShortUrlService;
@@ -56,6 +58,7 @@ public final class ServerFactory {
             CipherService cipherService,
             HashService hashService,
             QrService qrService,
+            PdfService pdfService,
             EncodingService encodingService,
             IdService idService,
             JsonService jsonService,
@@ -76,6 +79,7 @@ public final class ServerFactory {
             new CipherRoutes(cipherService, endpointRegistrar),
             new HashRoutes(hashService, endpointRegistrar),
             new QrRoutes(qrService, endpointRegistrar),
+            new PdfRoutes(pdfService, endpointRegistrar),
             new EncodingRoutes(encodingService, endpointRegistrar),
             new IdRoutes(idService, endpointRegistrar),
             new JsonRoutes(jsonService, endpointRegistrar),

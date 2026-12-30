@@ -111,6 +111,10 @@ All registered in `http/handles/*Routes` classes:
 - `POST /api/v0/json/minify?sort=` — strip every avoidable byte; also answers with the document
 - `POST /api/v0/json/query?pointer=|path=|expression=&syntax=` — JSON Pointer or JSONPath, returns `{"expression", "syntax", "count", "matches", "paths"}`; no match is a 200 with `count: 0`
 - `POST /api/v0/json/diff` — RFC 6902 patch between two documents (JSON body `{"from", "to"}`), returns `{"equal", "operations", "patch"}`
+- `POST /api/v0/pdf/info?preview=N` — inspect a PDF (multipart `file`), returns `{"pageCount", "pages":[{"number", "rotation", "thumbnail"}]}`; the first N (0–50) pages carry a PNG `data:` URL, the rest `thumbnail: null`
+- `POST /api/v0/pdf/rotate` — rotate pages (multipart `file`, optional `pages` like `1,3-5`, required `degrees` 90/180/270 or a negative equivalent), returns `application/pdf` as `rotated.pdf`
+- `POST /api/v0/pdf/merge` — merge PDFs (repeatable multipart `files`, optional JSON-array `pageRanges` with one entry per file), returns `application/pdf` as `merged.pdf`
+- `POST /api/v0/pdf/split` — split a PDF (multipart `file`, optional JSON-array `groups`; default one page per PDF), returns `application/zip` as `split.zip` with entries `<stem>-part-001.pdf`, …
 - `POST /api/v0/repository/links/` — create a link repository (JSON body `{"name"?}`), returns `{"repositoryId", "token", "name", "createdAt"}` (the `token` is shown only here)
 - `GET /api/v0/repository/links/{repositoryId}?token=...` — get a repository with all its links, 404 if not found or token is invalid
 - `DELETE /api/v0/repository/links/{repositoryId}?token=...` — delete a repository, 204 on success, 404 if not found or token is invalid
@@ -334,6 +338,47 @@ only correct if applying it yields the target; the rest of its cases check the p
 
 Frontend: `html/json.html` — five tabs over one document box (two in diff), a verdict line for
 validate, the byte saving computed locally for minify, and "use as input" to chain format → query.
+
+## PDF functionality
+
+`service/pdf/` — inspect, rotate, merge and split, all stateless: every call takes multipart bytes and
+returns bytes (or JSON for info), and nothing is written to disk. PDFBox 3 (`org.apache.pdfbox:pdfbox`)
+is the only dependency and is already in `build.gradle`.
+
+- **`PageSelection`** is the single parser for page selections: one-based pages, `1,3-5` inclusive
+  ranges, order and duplicates preserved (merge/split can duplicate or reorder pages on purpose),
+  plus a set view for rotation. Zero, reversed ranges, empty entries and pages outside the document
+  are `IllegalArgumentException`s, which the HTTP layer maps to `400` with a message naming the field.
+  Client-side JS mirrors the syntax for early feedback, but the server is authoritative.
+- **`PdfService`** is the facade. `rotate` edits the source document's pages in place
+  (`(current + degrees) mod 360`), so unselected pages, order and document-level structures stay
+  untouched. `merge`/`split` create new documents via `PDDocument.importPage`, so they preserve page
+  content and rotation but not outlines/bookmarks, attachments or AcroForm fields; any modification
+  also invalidates existing digital signatures. This is stated in the UI and API docs.
+- **Input validation** happens before any change: files are opened with `Loader.loadPDF` (the PDFBox 3
+  API; `PDDocument.load` no longer exists), encrypted/password-protected files and zero-page documents
+  are rejected, and a request is capped at `MAX_PAGES = 10_000` (input, output and aggregate split
+  pages) and `MAX_MERGE_FILES = 50`. Bad input is `400`; unexpected failures are `500` without PDFBox
+  internals leaked. The existing global request-size limit applies, so no new config was added.
+- **Inspect/previews** use `PDFRenderer` at a scale bounded by 160 px width and 240 px height. Rendering
+  is best-effort: one page failing to render leaves its `thumbnail: null` instead of failing the whole
+  request. `preview` is capped at 50 so a large document cannot turn into a huge JSON response.
+- **HTTP** (`PdfRoutes`, `ApiV0PdfHttp`): `/info`, `/rotate`, `/merge`, `/split` under one
+  `/api/v0/pdf` endpoint, registered without auth like the other tools. Downloads use fixed ASCII names
+  and `Cache-Control: no-store`; an uploaded filename is never put into a header. `/split` packages
+  service-returned parts into a ZIP in the HTTP layer, using a sanitised stem (`report.final.pdf` →
+  `report-final-part-001.pdf`); index numbers guarantee unique entry names.
+- **Frontend**: `html/pdf.html` + `css/pdf.css` + `js/pdf.js` — three tabs. Rotate loads page previews,
+  tracks a pending angle per page, and on download groups pages by angle and chains at most three
+  `/rotate` requests from the original file (so different pages can end up at different angles without
+  a more complex API). Merge queues files with reorder/remove and optional per-file ranges. Split
+  either sends no groups (one PDF per page) or lets the user build ordered page groups for the ZIP.
+  Thumbnail previews are data URLs from `/info`; there is no external JS library or CDN.
+
+Tests: `PdfServiceTest` builds fixtures with PDFBox in memory and checks rotations (including composing
+with an existing rotation), merge ordering/ranges/duplicates, split groups, thumbnails and all error
+paths; `ServerHttpIntegrationTest` covers the multipart routes, download headers, JSON errors and ZIP
+entry names.
 
 ## YouTube functionality
 

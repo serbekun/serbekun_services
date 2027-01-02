@@ -57,6 +57,7 @@
             <a href="#repository-links">link repository</a>
             <a href="#uploaded-files">uploaded files</a>
             <a href="#burn-link">burn link</a>
+            <a href="#burn-image">burn image</a>
             <a href="#youtube">youtube</a>
             <a href="#kanji">kanji</a>
             <a href="#network">network</a>
@@ -2293,9 +2294,135 @@ Content-Disposition: attachment; filename="split.zip"
             </details>
         </section>
 
+        <!-- ══════════ BURN IMAGE ══════════ -->
+        <section class="group" id="burn-image">
+            <div class="group-label">15 — burn image</div>
+            <p class="group-note">
+                The image counterpart of burn link: an uploaded raster image is revealed once and then
+                permanently deleted. <code>GET /bi/{id}</code> only serves the reveal page — the image is
+                burned by <code>POST /api/v0/burn-image/{id}/reveal</code>, so messaging-app link previews
+                (which only GET) cannot consume it. Only png, jpeg, gif and webp are accepted; SVG is
+                rejected on purpose.
+            </p>
+
+            <details class="endpoint">
+                <summary>
+                    <span class="method post">post</span>
+                    <span class="path">/api/v0/burn-image</span>
+                    <span class="chev">›</span>
+                </summary>
+                <div class="endpoint-body">
+                    <p class="desc">
+                        Uploads an image and creates a burn image. Returns the public <code>id</code>, the
+                        ready-to-share <code>url</code>, the delete <code>token</code>, the detected
+                        <code>contentType</code> and <code>size</code>, and the effective access rules.
+                    </p>
+
+                    <div class="sub-label">multipart form</div>
+                    <table class="params">
+                        <tr><th>field</th><th>type</th><th></th><th>description</th></tr>
+                        <tr><td>file</td><td>file</td><td><span class="req">required</span></td><td>image bytes (png, jpeg, gif, webp); subject to the upload size limit</td></tr>
+                        <tr><td>name</td><td>string</td><td></td><td>optional display name</td></tr>
+                        <tr><td>ttl</td><td>number</td><td></td><td>lifetime in seconds; <code>0</code> or absent = never expires</td></tr>
+                        <tr><td>devices</td><td>string[]</td><td></td><td>allowed device types (repeated field or comma/newline separated)</td></tr>
+                        <tr><td>browsers</td><td>string[]</td><td></td><td>allowed browsers (repeated field or comma/newline separated)</td></tr>
+                        <tr><td>ipWhitelist</td><td>string[]</td><td></td><td>allowed IPs or CIDRs; empty = all</td></tr>
+                        <tr><td>ipBlacklist</td><td>string[]</td><td></td><td>blocked IPs or CIDRs; wins over the whitelist</td></tr>
+                        <tr><td>baseUrl</td><td>string</td><td></td><td>origin used to build <code>url</code>; derived from the request if absent</td></tr>
+                    </table>
+
+                    <div class="sub-label">statuses</div>
+                    <div class="statuses">
+                        <span class="status-chip ok"><b>201</b>created</span>
+                        <span class="status-chip err"><b>400</b>missing file, bad options or unsupported image</span>
+                        <span class="status-chip err"><b>413</b>file exceeds the upload limit</span>
+                    </div>
+
+                    <div class="sub-label">example</div>
+<pre class="code"><button class="copy-btn" type="button">copy</button>curl -s -X POST $BASE/api/v0/burn-image \
+  -F "file=@photo.png" \
+  -F "ttl=3600" \
+  -F "devices=iphone,mac" \
+  -F "ipWhitelist=203.0.113.0/24"</pre>
+                </div>
+            </details>
+
+            <details class="endpoint">
+                <summary>
+                    <span class="method get">get</span>
+                    <span class="path">/bi/<span class="param">{id}</span></span>
+                    <span class="chev">›</span>
+                </summary>
+                <div class="endpoint-body">
+                    <p class="desc">
+                        Serves the reveal page with a button. It never reveals or burns anything, so it is
+                        safe to paste into chats whose link previews fetch the URL.
+                    </p>
+
+                    <div class="sub-label">statuses</div>
+                    <div class="statuses">
+                        <span class="status-chip ok"><b>200</b>reveal page</span>
+                        <span class="status-chip err"><b>404</b>unknown, expired, already burned or access-blocked</span>
+                    </div>
+                </div>
+            </details>
+
+            <details class="endpoint">
+                <summary>
+                    <span class="method post">post</span>
+                    <span class="path">/api/v0/burn-image/<span class="param">{id}</span>/reveal</span>
+                    <span class="chev">›</span>
+                </summary>
+                <div class="endpoint-body">
+                    <p class="desc">
+                        The only call that burns: it returns the raw image bytes with the stored content
+                        type (<code>Cache-Control: no-store</code>, <code>X-Content-Type-Options: nosniff</code>)
+                        and permanently removes the record and file. A blocked caller gets the same 404 as a
+                        missing link, and the image is <em>not</em> burned.
+                    </p>
+
+                    <div class="sub-label">statuses</div>
+                    <div class="statuses">
+                        <span class="status-chip ok"><b>200</b>revealed and burned</span>
+                        <span class="status-chip err"><b>404</b>unknown, expired, already burned or access-blocked</span>
+                    </div>
+
+                    <div class="sub-label">example</div>
+<pre class="code"><button class="copy-btn" type="button">copy</button>curl -s -X POST "$BASE/api/v0/burn-image/aB3xY9kLmN/reveal" --output burned.png</pre>
+                </div>
+            </details>
+
+            <details class="endpoint">
+                <summary>
+                    <span class="method delete">delete</span>
+                    <span class="path">/api/v0/burn-image/<span class="param">{id}</span></span>
+                    <span class="chev">›</span>
+                </summary>
+                <div class="endpoint-body">
+                    <p class="desc">Deletes a burn image early. The token may be passed as a query param or in the JSON body.</p>
+
+                    <div class="sub-label">params</div>
+                    <table class="params">
+                        <tr><th>param</th><th>in</th><th></th><th>description</th></tr>
+                        <tr><td>token</td><td>query / body</td><td><span class="req">required</span></td><td>delete token from creation</td></tr>
+                    </table>
+
+                    <div class="sub-label">statuses</div>
+                    <div class="statuses">
+                        <span class="status-chip ok"><b>204</b>deleted</span>
+                        <span class="status-chip err"><b>403</b>token mismatch</span>
+                        <span class="status-chip err"><b>404</b>unknown or expired id</span>
+                    </div>
+
+                    <div class="sub-label">example</div>
+<pre class="code"><button class="copy-btn" type="button">copy</button>curl -s -X DELETE "$BASE/api/v0/burn-image/aB3xY9kLmN?token=&lt;token&gt;"</pre>
+                </div>
+            </details>
+        </section>
+
         <!-- ══════════ YOUTUBE ══════════ -->
         <section class="group" id="youtube">
-            <div class="group-label">15 — youtube</div>
+            <div class="group-label">16 — youtube</div>
             <p class="group-note">
                 Backed by <code>yt-dlp</code> on the server. Playlist parameters are ignored, age-restricted
                 videos need server-side cookies, and each call is capped at a 120 second timeout.

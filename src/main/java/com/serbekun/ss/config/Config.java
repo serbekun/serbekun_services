@@ -57,6 +57,10 @@ public class Config {
     private final String shortUrlStorageFile;
     /** Path to the burn link storage file. */
     private final String burnLinkStorageFile;
+    /** Path to the burn image storage file. */
+    private final String burnImageStorageFile;
+    /** Path to the folder where raw burn image bytes are stored. */
+    private final String burnImageRawFolder;
     /** Path to the YouTube cookies file. */
     private final String youtubeCookiesFile;
 
@@ -79,6 +83,8 @@ public class Config {
     @JsonProperty("uploaded_files_storage_file") String uploadedFilesStorageFile,
     @JsonProperty("short_url_storage_file") String shortUrlStorageFile,
     @JsonProperty("burn_link_storage_file") String burnLinkStorageFile,
+    @JsonProperty("burn_image_storage_file") String burnImageStorageFile,
+    @JsonProperty("burn_image_raw_folder") String burnImageRawFolder,
     @JsonProperty("youtube_cookies_file") String youtubeCookiesFile
 ) {
         this.port = port;
@@ -93,6 +99,8 @@ public class Config {
         this.uploadedFilesStorageFile = uploadedFilesStorageFile;
         this.shortUrlStorageFile = shortUrlStorageFile;
         this.burnLinkStorageFile = burnLinkStorageFile;
+        this.burnImageStorageFile = burnImageStorageFile;
+        this.burnImageRawFolder = burnImageRawFolder;
         this.youtubeCookiesFile = youtubeCookiesFile;
     }
 
@@ -149,6 +157,14 @@ public class Config {
     /** @return Path to the burn link storage file */
     @JsonProperty("burn_link_storage_file")
     public String getBurnLinkStorageFile() { return burnLinkStorageFile; }
+
+    /** @return Path to the burn image storage file */
+    @JsonProperty("burn_image_storage_file")
+    public String getBurnImageStorageFile() { return burnImageStorageFile; }
+
+    /** @return Path to the folder where raw burn image bytes are stored */
+    @JsonProperty("burn_image_raw_folder")
+    public String getBurnImageRawFolder() { return burnImageRawFolder; }
 
     /** @return Path to the YouTube cookies file */
     @JsonProperty("youtube_cookies_file")
@@ -232,6 +248,8 @@ public class Config {
             "repository/uploaded_files/uploaded_files.json",
             "repository/short_url/short_url.json",
             "repository/burn_link/burn_link.json",
+            "repository/burn_image/burn_image.json",
+            "repository/burn_image_raw/",
             "repository/www.youtube.com_cookies.txt"
         );
     }

@@ -10,6 +10,7 @@ import com.serbekun.ss.domain.models.kanji.Meaning;
 import com.serbekun.ss.domain.models.kanji.Radical;
 import com.serbekun.ss.domain.models.kanji.Readings;
 import com.serbekun.ss.domain.models.kanji.Word;
+import com.serbekun.ss.repo.burnimage.BurnImageRepo;
 import com.serbekun.ss.repo.burnlink.BurnLinkRepo;
 import com.serbekun.ss.repo.endpointaccesstokens.EndpointsAccessTokensRepo;
 import com.serbekun.ss.repo.linksrepo.LinkRepositoryRepo;
@@ -19,6 +20,7 @@ import com.serbekun.ss.resources.ResourceCache;
 import com.serbekun.ss.resources.ResourceLoader;
 import com.serbekun.ss.service.auth.AuthService;
 import com.serbekun.ss.service.auth.EndpointRegistry;
+import com.serbekun.ss.service.burnimage.BurnImageService;
 import com.serbekun.ss.service.burnlink.BurnLinkService;
 import com.serbekun.ss.service.cipher.CipherService;
 import com.serbekun.ss.service.encoding.EncodingService;
@@ -94,6 +96,7 @@ class ServerHttpIntegrationTest {
     private Youtube youtube;
     private KanjiService kanjiService;
     private BurnLinkRepo burnLinkRepo;
+    private BurnImageRepo burnImageRepo;
 
     @BeforeEach
     void setUp() {
@@ -101,13 +104,15 @@ class ServerHttpIntegrationTest {
             "repository", "repository/repositories/links_repositories.json",
             "repository/endpoint_access_tokens.json", "repository/uploaded_files_raw/",
             "repository/uploaded_files/uploaded_files.json", "repository/short_url/short_url.json",
-            "repository/burn_link/burn_link.json", "repository/www.youtube.com_cookies.txt");
+            "repository/burn_link/burn_link.json", "repository/burn_image/burn_image.json",
+            "repository/burn_image_raw/", "repository/www.youtube.com_cookies.txt");
 
         var linkRepo = new LinkRepositoryRepo(new HashMap<>());
         var tokensRepo = new EndpointsAccessTokensRepo(new HashMap<>());
         var uploadedRepo = new UploadedFilesRepo(new HashMap<>());
         var shortUrlRepo = new ShortUrlRepo(new HashMap<>());
         burnLinkRepo = new BurnLinkRepo(new HashMap<>());
+        burnImageRepo = new BurnImageRepo(new HashMap<>());
 
         var endpointRegistry = new EndpointRegistry();
         var authService = new AuthService(tokensRepo, endpointRegistry);
@@ -115,6 +120,7 @@ class ServerHttpIntegrationTest {
         var shortUrlService = new ShortUrlService(shortUrlRepo);
         var uploadedService = new UploadedFilesService(uploadedRepo, tempDir.resolve("raw"));
         var burnLinkService = new BurnLinkService(burnLinkRepo);
+        var burnImageService = new BurnImageService(burnImageRepo, tempDir.resolve("burn-images"));
 
         youtube = mock(Youtube.class);
         var youtubeService = new YoutubeService(
@@ -126,7 +132,7 @@ class ServerHttpIntegrationTest {
 
         app = ServerFactory.create(config, resourcesService, linkService,
             new CipherService(), new HashService(), new QrService(), new PdfService(), new EncodingService(), new IdService(), new JsonService(), youtubeService, kanjiService, uploadedService,
-            shortUrlService, burnLinkService, authService, endpointRegistry);
+            shortUrlService, burnLinkService, burnImageService, authService, endpointRegistry);
     }
 
     private static RequestBody jsonBody(String json) {
@@ -993,6 +999,209 @@ class ServerHttpIntegrationTest {
             try (Response badIp = client.request("/api/v0/burn",
                     b -> b.post(jsonBody("{\"text\":\"x\",\"ipWhitelist\":[\"not-an-ip\"]}")))) {
                 assertThat(badIp.code()).isEqualTo(400);
+            }
+        });
+    }
+
+    // endregion
+
+    // region burn image
+
+    private static final byte[] TINY_PNG = {
+            (byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G',
+            (byte) 0x0D, (byte) 0x0A, (byte) 0x1A, (byte) 0x0A,
+            (byte) 0x00, (byte) 0x00, (byte) 0x00, (byte) 0x0D
+    };
+
+    @Test
+    void burnImageLifecycleBurnsExactlyOnce() {
+        JavalinTest.test(app, (server, client) -> {
+            MultipartBody upload = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "photo.png",
+                    RequestBody.create(TINY_PNG, MediaType.parse("image/png")))
+                .addFormDataPart("ttl", "3600")
+                .build();
+
+            String id;
+            String token;
+            try (Response created = client.request("/api/v0/burn-image", b -> b.post(upload))) {
+                assertThat(created.code()).isEqualTo(201);
+                JsonNode body = json(created);
+                id = body.get("id").asText();
+                token = body.get("token").asText();
+                assertThat(id).matches("[A-Za-z0-9]{10}");
+                assertThat(body.get("url").asText()).endsWith("/bi/" + id);
+                assertThat(body.get("contentType").asText()).isEqualTo("image/png");
+                assertThat(body.get("size").asLong()).isEqualTo(TINY_PNG.length);
+                assertThat(body.get("expiredTime").asLong()).isGreaterThan(System.currentTimeMillis());
+            }
+
+            // The page does not burn.
+            try (Response page = client.request("/bi/" + id, b -> b.get())) {
+                assertThat(page.code()).isEqualTo(200);
+                assertThat(page.header("Content-Type")).contains("text/html");
+                assertThat(page.body().string()).contains(id);
+            }
+            assertThat(burnImageRepo.getBurnImage(id)).isNotNull();
+
+            // Reveal burns and returns the raw bytes.
+            try (Response revealed = client.request("/api/v0/burn-image/" + id + "/reveal",
+                    b -> b.post(jsonBody("{}")))) {
+                assertThat(revealed.code()).isEqualTo(200);
+                assertThat(revealed.header("Content-Type")).contains("image/png");
+                assertThat(revealed.header("Cache-Control")).contains("no-store");
+                assertThat(revealed.header("X-Content-Type-Options")).isEqualTo("nosniff");
+                assertThat(revealed.body().bytes()).isEqualTo(TINY_PNG);
+            }
+            assertThat(burnImageRepo.getBurnImage(id)).isNull();
+            assertThat(tempDir.resolve("burn-images").resolve(id)).doesNotExist();
+
+            // A second reveal is a plain 404, and so is the page.
+            try (Response again = client.request("/api/v0/burn-image/" + id + "/reveal",
+                    b -> b.post(jsonBody("{}")))) {
+                assertThat(again.code()).isEqualTo(404);
+            }
+            try (Response page = client.request("/bi/" + id, b -> b.get())) {
+                assertThat(page.code()).isEqualTo(404);
+            }
+
+            try (Response deleted = client.delete("/api/v0/burn-image/" + id + "?token=" + token)) {
+                assertThat(deleted.code()).isEqualTo(404);
+            }
+        });
+    }
+
+    @Test
+    void burnImageBlockedVisitorSeesAPlain404WithoutBurning() {
+        JavalinTest.test(app, (server, client) -> {
+            MultipartBody upload = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "photo.png",
+                    RequestBody.create(TINY_PNG, MediaType.parse("image/png")))
+                .addFormDataPart("devices", "iphone")
+                .build();
+
+            String id;
+            try (Response created = client.request("/api/v0/burn-image", b -> b.post(upload))) {
+                assertThat(created.code()).isEqualTo(201);
+                id = json(created).get("id").asText();
+            }
+
+            try (Response blockedPage = client.request("/bi/" + id,
+                    b -> b.header("User-Agent", UA_ANDROID).get())) {
+                assertThat(blockedPage.code()).isEqualTo(404);
+            }
+            try (Response blockedReveal = client.request("/api/v0/burn-image/" + id + "/reveal",
+                    b -> b.header("User-Agent", UA_ANDROID).post(jsonBody("{}")))) {
+                assertThat(blockedReveal.code()).isEqualTo(404);
+            }
+            assertThat(burnImageRepo.getBurnImage(id)).isNotNull();
+
+            try (Response revealed = client.request("/api/v0/burn-image/" + id + "/reveal",
+                    b -> b.header("User-Agent", UA_IPHONE).post(jsonBody("{}")))) {
+                assertThat(revealed.code()).isEqualTo(200);
+                assertThat(revealed.body().bytes()).isEqualTo(TINY_PNG);
+            }
+        });
+    }
+
+    @Test
+    void burnImageDeleteRequiresToken() {
+        JavalinTest.test(app, (server, client) -> {
+            MultipartBody upload = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "photo.png",
+                    RequestBody.create(TINY_PNG, MediaType.parse("image/png")))
+                .build();
+
+            String id;
+            String token;
+            try (Response created = client.request("/api/v0/burn-image", b -> b.post(upload))) {
+                JsonNode body = json(created);
+                id = body.get("id").asText();
+                token = body.get("token").asText();
+            }
+
+            try (Response forbidden = client.delete("/api/v0/burn-image/" + id + "?token=wrong")) {
+                assertThat(forbidden.code()).isEqualTo(403);
+            }
+            try (Response deleted = client.delete("/api/v0/burn-image/" + id + "?token=" + token)) {
+                assertThat(deleted.code()).isEqualTo(204);
+            }
+            assertThat(burnImageRepo.getBurnImage(id)).isNull();
+            try (Response revealed = client.request("/api/v0/burn-image/" + id + "/reveal",
+                    b -> b.post(jsonBody("{}")))) {
+                assertThat(revealed.code()).isEqualTo(404);
+            }
+        });
+    }
+
+    @Test
+    void burnImageCreateRejectsBadInput() {
+        JavalinTest.test(app, (server, client) -> {
+            MultipartBody noFile = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("ttl", "60")
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(noFile))) {
+                assertThat(response.code()).isEqualTo(400);
+            }
+
+            MultipartBody junk = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "notes.txt",
+                    RequestBody.create("not an image", MediaType.parse("text/plain")))
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(junk))) {
+                assertThat(response.code()).isEqualTo(400);
+                assertThat(json(response).get("error").asText()).contains("unsupported image");
+            }
+
+            MultipartBody svg = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "x.svg",
+                    RequestBody.create("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>",
+                        MediaType.parse("image/svg+xml")))
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(svg))) {
+                assertThat(response.code()).isEqualTo(400);
+            }
+
+            MultipartBody badDevice = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "photo.png",
+                    RequestBody.create(TINY_PNG, MediaType.parse("image/png")))
+                .addFormDataPart("devices", "blackberry")
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(badDevice))) {
+                assertThat(response.code()).isEqualTo(400);
+            }
+
+            MultipartBody badTtl = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "photo.png",
+                    RequestBody.create(TINY_PNG, MediaType.parse("image/png")))
+                .addFormDataPart("ttl", "soon")
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(badTtl))) {
+                assertThat(response.code()).isEqualTo(400);
+            }
+        });
+    }
+
+    @Test
+    void burnImageRejectsFilesOverTheUploadLimit() {
+        JavalinTest.test(app, (server, client) -> {
+            byte[] huge = new byte[20 * 1024 * 1024 + 1];
+            System.arraycopy(TINY_PNG, 0, huge, 0, TINY_PNG.length);
+            MultipartBody upload = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", "huge.png",
+                    RequestBody.create(huge, MediaType.parse("image/png")))
+                .build();
+            try (Response response = client.request("/api/v0/burn-image", b -> b.post(upload))) {
+                assertThat(response.code()).isEqualTo(413);
             }
         });
     }

@@ -1,8 +1,6 @@
 package com.serbekun.ss.service.burnlink;
 
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -63,10 +61,7 @@ public class BurnLinkService {
             throw new IllegalArgumentException("ttl must not be negative");
         }
 
-        List<String> normalizedDevices = normalizeDevices(devices);
-        List<String> normalizedBrowsers = normalizeBrowsers(browsers);
-        List<String> normalizedIpWhitelist = normalizeIps(ipWhitelist, "ipWhitelist");
-        List<String> normalizedIpBlacklist = normalizeIps(ipBlacklist, "ipBlacklist");
+        BurnAccessPolicy policy = BurnAccessPolicy.of(devices, browsers, ipWhitelist, ipBlacklist);
 
         long expiredTime = ttlSeconds > 0
                 ? System.currentTimeMillis() + ttlSeconds * 1000L
@@ -80,15 +75,15 @@ public class BurnLinkService {
                 token,
                 System.currentTimeMillis(),
                 expiredTime,
-                normalizedDevices,
-                normalizedBrowsers,
-                normalizedIpWhitelist,
-                normalizedIpBlacklist);
+                policy.devices(),
+                policy.browsers(),
+                policy.ipWhitelist(),
+                policy.ipBlacklist());
 
         repo.addBurnLink(link);
         log.info("Created burn link id={} ttl={}s devices={} browsers={} ips={}/{}",
-                id, ttlSeconds, normalizedDevices, normalizedBrowsers,
-                normalizedIpWhitelist.size(), normalizedIpBlacklist.size());
+                id, ttlSeconds, policy.devices(), policy.browsers(),
+                policy.ipWhitelist().size(), policy.ipBlacklist().size());
         return link;
     }
 
@@ -174,58 +169,9 @@ public class BurnLinkService {
     }
 
     private boolean canAccess(BurnLink link, String userAgent, String clientIp) {
-        if (!UserAgentClassifier.allowed(UserAgentClassifier.device(userAgent), link.devices())) {
-            return false;
-        }
-        if (!UserAgentClassifier.allowed(UserAgentClassifier.browser(userAgent), link.browsers())) {
-            return false;
-        }
-        return IpAccessList.isAllowed(clientIp, link.ipWhitelist(), link.ipBlacklist());
-    }
-
-    private List<String> normalizeDevices(List<String> devices) {
-        List<String> result = normalizeList(devices);
-        for (String device : result) {
-            if (!UserAgentClassifier.DEVICES.contains(device)) {
-                throw new IllegalArgumentException("unknown device: " + device
-                        + " (supported: " + String.join(", ", UserAgentClassifier.DEVICES) + ")");
-            }
-        }
-        return result;
-    }
-
-    private List<String> normalizeBrowsers(List<String> browsers) {
-        List<String> result = normalizeList(browsers);
-        for (String browser : result) {
-            if (!UserAgentClassifier.BROWSERS.contains(browser)) {
-                throw new IllegalArgumentException("unknown browser: " + browser
-                        + " (supported: " + String.join(", ", UserAgentClassifier.BROWSERS) + ")");
-            }
-        }
-        return result;
-    }
-
-    private List<String> normalizeIps(List<String> ips, String field) {
-        List<String> result = new ArrayList<>(normalizeList(ips));
-        for (String ip : result) {
-            if (!IpAccessList.isValidEntry(ip)) {
-                throw new IllegalArgumentException(field + " contains an invalid IP or CIDR: " + ip);
-            }
-        }
-        return List.copyOf(result);
-    }
-
-    private static List<String> normalizeList(List<String> values) {
-        if (values == null) {
-            return List.of();
-        }
-        LinkedHashSet<String> distinct = new LinkedHashSet<>();
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                distinct.add(value.trim().toLowerCase());
-            }
-        }
-        return List.copyOf(distinct);
+        return BurnAccessPolicy.fromStored(
+                link.devices(), link.browsers(), link.ipWhitelist(), link.ipBlacklist())
+                .allows(userAgent, clientIp);
     }
 
     private String generateUniqueId() {

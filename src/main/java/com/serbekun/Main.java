@@ -14,6 +14,8 @@ import com.serbekun.ss.repo.endpointaccesstokens.EndpointsAccessTokensFileRepo;
 import com.serbekun.ss.repo.endpointaccesstokens.EndpointsAccessTokensRepo;
 import com.serbekun.ss.repo.linksrepo.LinkRepositoryFileRepo;
 import com.serbekun.ss.repo.linksrepo.LinkRepositoryRepo;
+import com.serbekun.ss.repo.burnimage.BurnImageFileRepo;
+import com.serbekun.ss.repo.burnimage.BurnImageRepo;
 import com.serbekun.ss.repo.burnlink.BurnLinkFileRepo;
 import com.serbekun.ss.repo.burnlink.BurnLinkRepo;
 import com.serbekun.ss.repo.shorturl.ShortUrlFileRepo;
@@ -25,6 +27,8 @@ import com.serbekun.ss.resources.ResourceLoader;
 import com.serbekun.ss.service.auth.AuthService;
 import com.serbekun.ss.service.auth.EndpointRegistry;
 import com.serbekun.ss.service.autosave.*;
+import com.serbekun.ss.service.burnimage.BurnImageCleanupService;
+import com.serbekun.ss.service.burnimage.BurnImageService;
 import com.serbekun.ss.service.burnlink.BurnLinkCleanupService;
 import com.serbekun.ss.service.burnlink.BurnLinkService;
 import com.serbekun.ss.service.cipher.CipherService;
@@ -144,6 +148,11 @@ public class Main {
         BurnLinkRepo burnLinkRepo = new BurnLinkRepo(burnLinkFileRepo.load());
         burnLinkFileRepo.setBurnLinkReadInterface(burnLinkRepo);
 
+        // 6. Burn Images
+        BurnImageFileRepo burnImageFileRepo = new BurnImageFileRepo(Paths.BurnImageConfig.getBurnImageStorageFile());
+        BurnImageRepo burnImageRepo = new BurnImageRepo(burnImageFileRepo.load());
+        burnImageFileRepo.setBurnImageReadInterface(burnImageRepo);
+
         return new Repositories(
             linkRepositoryRepo,
             linkRepositoryFileRepo,
@@ -154,7 +163,9 @@ public class Main {
             shortUrlRepo,
             shortUrlFileRepo,
             burnLinkRepo,
-            burnLinkFileRepo
+            burnLinkFileRepo,
+            burnImageRepo,
+            burnImageFileRepo
         );
     }
 
@@ -193,9 +204,15 @@ public class Main {
         var burnLinkService = new BurnLinkService(repos.burnLinkRepo);
         var burnLinkCleanupService = new BurnLinkCleanupService(burnLinkService, 600);
 
+        // Burn Images
+        var burnImageService = new BurnImageService(repos.burnImageRepo,
+                Paths.BurnImageConfig.getBurnImageRawFolder());
+        var burnImageCleanupService = new BurnImageCleanupService(burnImageService, 600);
+
         return new Services(endpointRegistry, linkRepositoryService, authService,
                 youtubeService, kanjiService, uploadedFilesService, uploadedFilesCleanupService,
-                shortUrlService, burnLinkService, burnLinkCleanupService);
+                shortUrlService, burnLinkService, burnLinkCleanupService,
+                burnImageService, burnImageCleanupService);
     }
 
     /**
@@ -235,6 +252,7 @@ public class Main {
             ctx.services.uploadedFilesService,
             ctx.services.shortUrlService,
             ctx.services.burnLinkService,
+            ctx.services.burnImageService,
             ctx.services.authService,
             ctx.services.endpointRegistry
         );
@@ -248,8 +266,12 @@ public class Main {
         // Burn links expiration cleanup
         ctx.services.burnLinkCleanupService.start();
 
+        // Burn images expiration cleanup
+        ctx.services.burnImageCleanupService.start();
+
         addShutdownHook(server, autosaveService,
-                ctx.services.uploadedFilesCleanupService, ctx.services.burnLinkCleanupService);
+                ctx.services.uploadedFilesCleanupService, ctx.services.burnLinkCleanupService,
+                ctx.services.burnImageCleanupService);
 
         // Run
         server.start(config.getPort());
@@ -268,6 +290,7 @@ public class Main {
         autosave.register(repos.uploadedFilesFileRepo);
         autosave.register(repos.shortUrlFileRepo);
         autosave.register(repos.burnLinkFileRepo);
+        autosave.register(repos.burnImageFileRepo);
         autosave.start();
         return autosave;
     }
@@ -281,12 +304,14 @@ public class Main {
      */
     private static void addShutdownHook(Javalin server, AutosaveService autosave,
                                          UploadedFilesCleanupService cleanupService,
-                                         BurnLinkCleanupService burnLinkCleanupService) {
+                                         BurnLinkCleanupService burnLinkCleanupService,
+                                         BurnImageCleanupService burnImageCleanupService) {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down server...");
             autosave.stop();
             cleanupService.stop();
             burnLinkCleanupService.stop();
+            burnImageCleanupService.stop();
             server.stop();
         }, "shutdown-hook"));
     }
@@ -320,6 +345,8 @@ public class Main {
         private final ShortUrlFileRepo shortUrlFileRepo;
         private final BurnLinkRepo burnLinkRepo;
         private final BurnLinkFileRepo burnLinkFileRepo;
+        private final BurnImageRepo burnImageRepo;
+        private final BurnImageFileRepo burnImageFileRepo;
 
         private Repositories(
                 LinkRepositoryRepo linkRepositoryRepo,
@@ -331,7 +358,9 @@ public class Main {
                 ShortUrlRepo shortUrlRepo,
                 ShortUrlFileRepo shortUrlFileRepo,
                 BurnLinkRepo burnLinkRepo,
-                BurnLinkFileRepo burnLinkFileRepo) {
+                BurnLinkFileRepo burnLinkFileRepo,
+                BurnImageRepo burnImageRepo,
+                BurnImageFileRepo burnImageFileRepo) {
             this.linkRepositoryRepo = linkRepositoryRepo;
             this.linkRepositoryFileRepo = linkRepositoryFileRepo;
             this.endpointsAccessTokensRepo = endpointsAccessTokensRepo;
@@ -342,6 +371,8 @@ public class Main {
             this.shortUrlFileRepo = shortUrlFileRepo;
             this.burnLinkRepo = burnLinkRepo;
             this.burnLinkFileRepo = burnLinkFileRepo;
+            this.burnImageRepo = burnImageRepo;
+            this.burnImageFileRepo = burnImageFileRepo;
         }
     }
 
@@ -361,6 +392,8 @@ public class Main {
         private final ShortUrlService shortUrlService;
         private final BurnLinkService burnLinkService;
         private final BurnLinkCleanupService burnLinkCleanupService;
+        private final BurnImageService burnImageService;
+        private final BurnImageCleanupService burnImageCleanupService;
 
         private Services(
                 EndpointRegistry endpointRegistry,
@@ -372,7 +405,9 @@ public class Main {
                 UploadedFilesCleanupService uploadedFilesCleanupService,
                 ShortUrlService shortUrlService,
                 BurnLinkService burnLinkService,
-                BurnLinkCleanupService burnLinkCleanupService) {
+                BurnLinkCleanupService burnLinkCleanupService,
+                BurnImageService burnImageService,
+                BurnImageCleanupService burnImageCleanupService) {
             this.endpointRegistry = endpointRegistry;
             this.linkRepositoryService = linkRepositoryService;
             this.authService = authService;
@@ -383,6 +418,8 @@ public class Main {
             this.shortUrlService = shortUrlService;
             this.burnLinkService = burnLinkService;
             this.burnLinkCleanupService = burnLinkCleanupService;
+            this.burnImageService = burnImageService;
+            this.burnImageCleanupService = burnImageCleanupService;
         }
     }
 

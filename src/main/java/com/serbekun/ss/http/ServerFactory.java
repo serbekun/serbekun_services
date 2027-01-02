@@ -6,6 +6,8 @@ import io.javalin.Javalin;
 import io.javalin.config.SizeUnit;
 
 import com.serbekun.ss.config.Config;
+import com.serbekun.ss.domain.dto.http.ErrorResponse;
+import com.serbekun.ss.http.handles.BurnImageRoutes;
 import com.serbekun.ss.http.handles.BurnLinkRoutes;
 import com.serbekun.ss.http.handles.CipherRoutes;
 import com.serbekun.ss.http.handles.EncodingRoutes;
@@ -27,6 +29,7 @@ import com.serbekun.ss.http.middleware.AuthMiddleware;
 import com.serbekun.ss.http.middleware.CharsetMiddleware;
 import com.serbekun.ss.service.auth.AuthService;
 import com.serbekun.ss.service.auth.api.EndpointRegistrar;
+import com.serbekun.ss.service.burnimage.BurnImageService;
 import com.serbekun.ss.service.burnlink.BurnLinkService;
 import com.serbekun.ss.service.cipher.CipherService;
 import com.serbekun.ss.service.encoding.EncodingService;
@@ -69,6 +72,7 @@ public final class ServerFactory {
             UploadedFilesService uploadedFilesService,
             ShortUrlService shortUrlService,
             BurnLinkService burnLinkService,
+            BurnImageService burnImageService,
             AuthService authService,
             EndpointRegistrar endpointRegistrar) {
 
@@ -92,12 +96,26 @@ public final class ServerFactory {
             new UploadedFilesRoutes(uploadedFilesService, config, endpointRegistrar),
             new ShortUrlRoutes(shortUrlService, qrService, endpointRegistrar),
             new BurnLinkRoutes(burnLinkService, resourcesService, endpointRegistrar),
+            new BurnImageRoutes(burnImageService, resourcesService, config, endpointRegistrar),
             new VersionRoutes(endpointRegistrar),
             new NetworkRoutes()
         );
 
         InitHttp initHttp = new InitHttp(new CharsetMiddleware(), handlers, new AuthMiddleware(authService));
         initHttp.register(server);
+
+        // Jetty rejects a multipart part larger than maxFileSize before the
+        // handler runs; answer 413 instead of the default 500.
+        server.exception(IllegalStateException.class, (e, ctx) -> {
+            String message = e.getMessage();
+            if (message != null && message.contains("exceeds max filesize")) {
+                ctx.status(413);
+                ctx.json(ErrorResponse.of("File is larger than the configured upload limit"));
+            } else {
+                ctx.status(500);
+                ctx.json(ErrorResponse.of("Internal server error"));
+            }
+        });
 
         return server;
     }

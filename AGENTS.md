@@ -139,6 +139,10 @@ All registered in `http/handles/*Routes` classes:
 - `GET /b/{id}` — serve the reveal page (button only, **never burns**); 404 for missing, expired, already burned or blocked — all identical
 - `POST /api/v0/burn/{id}/reveal` — burn the link and return `{"text"}`; 404 under the same conditions; the only call that deletes the secret
 - `DELETE /api/v0/burn/{id}` — delete a link early; requires the delete `token` (`?token=` query param or JSON body), 403 on mismatch, 404 if unknown
+- `POST /api/v0/burn-image` — upload an image (multipart `file` plus optional `name`, `ttl`, `devices`, `browsers`, `ipWhitelist`, `ipBlacklist`, `baseUrl`) and create a self-destructing image link; only png/jpeg/gif/webp are accepted (sniffed from bytes), 413 over the upload limit
+- `GET /bi/{id}` — serve the image reveal page (button only, **never burns**); 404 for missing, expired, already burned or blocked — all identical
+- `POST /api/v0/burn-image/{id}/reveal` — burn the image and return its raw bytes (`Content-Type` from the stored format, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); 404 under the same conditions
+- `DELETE /api/v0/burn-image/{id}` — delete an image early; requires the delete `token` (`?token=` or JSON body), 403 on mismatch, 404 if unknown
 
 ## Burn-link functionality
 
@@ -164,6 +168,30 @@ whose text is revealed exactly once and then destroyed.
   (the page writes it through `textContent`).
 - Frontend: `html/burn_link.html` (create + option pickers + credential modal) and the dynamically
   served `html/burn_reveal.html` (reveal button, then the secret).
+
+## Burn-image functionality
+
+`service/burnimage/` + `repo/burnimage/` + `service/burnlink/BurnAccessPolicy` — the image counterpart of
+burn link: an uploaded raster image is revealed exactly once and then destroyed.
+
+- **Same two-step reveal as burn link.** `GET /bi/{id}` serves a static page and never burns;
+  `POST /api/v0/burn-image/{id}/reveal` is the only call that burns. Missing, expired, already burned and
+  access-blocked all answer with the identical 404, and a blocked visitor does not burn the image.
+- **Bytes live on disk, metadata in JSON.** Image content is stored under `repository/burn_image_raw/{id}`
+  (configured by `burn_image_raw_folder`); metadata records are in `repository/burn_image/burn_image.json`
+  (`burn_image_storage_file`). `BurnImageService.reveal` is `synchronized` so exactly one concurrent caller
+  gets the bytes; metadata is removed first and the raw file best-effort, so a failed file delete can only
+  leak disk space, never serve the image twice.
+- **Only safe raster formats.** `contentType` is sniffed from magic bytes (PNG, JPEG, GIF, WebP), never
+  trusted from the request. SVG and everything else is rejected with 400 because SVG served inline from the
+  same origin could execute script. The size limit is the existing `upload_file_max_size_mb` (413).
+- **Shared access rules.** `BurnAccessPolicy` was extracted from `BurnLinkService` and holds the
+  normalization/validation and `allows(userAgent, clientIp)` check for `devices`, `browsers`,
+  `ipWhitelist`/`ipBlacklist`; both burn services use it.
+- **Expiration mirrors burn link.** `ttl` in seconds (`0`/absent = never), absolute `expired_time`,
+  lazy deletion on resolve/reveal plus `BurnImageCleanupService` every 600 s.
+- **Frontend:** `html/burn_image.html` (dropzone with preview + options + credential modal) and the
+  static `html/burn_image_reveal.html` (button, then the image via an object URL and a save link).
 
 ## Cipher functionality
 

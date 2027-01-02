@@ -102,6 +102,27 @@ public class Paths {
         }
     }
 
+    /** class that contain configuration for {@link com.serbekun.ss.repo.burnimage.BurnImageRepo} */
+    public static class BurnImageConfig {
+        /**
+         * Returns the path to the burn image metadata storage file.
+         * @return the path to the burn image storage file
+         */
+        public static Path getBurnImageStorageFile() {
+            return Path.of(configOrDefault(Config::getBurnImageStorageFile,
+                    "repository/burn_image/burn_image.json"));
+        }
+
+        /**
+         * Returns the path to the folder where raw burn image bytes are stored.
+         * @return the path to the folder
+         */
+        public static Path getBurnImageRawFolder() {
+            return Path.of(configOrDefault(Config::getBurnImageRawFolder,
+                    "repository/burn_image_raw/"));
+        }
+    }
+
     public static class YoutubeConfig {
         /**
          * Returns the path to the YouTube cookies file.
